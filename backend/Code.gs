@@ -4,7 +4,7 @@
    Script properties: TEACHER_KEY (bắt buộc), DIARY_KEY (nếu dùng nhật ký), GEMINI_KEY/MODEL (tùy chọn)
    Mọi việc chấm điểm, xếp Level, chọn bài đều chạy ở máy chủ.
    ===================================================================== */
-const VER = 'ael-2.5.6';
+const VER = 'ael-2.5.7';
 const RESEARCH_ALGO = 'confidence-shadow-1.0';
 const P = PropertiesService.getScriptProperties();
 const DAY = 86400000;
@@ -782,6 +782,115 @@ function saveGeneratedDialogue(d) {
   return { batch, title, level, turns: turns.length, approved: true };
 }
 
+
+/* ---------- AEL 2.5.7: Interactive Learning Experience ---------- */
+const IXI = () => sh('InteractiveItems', [
+  'item_id','interaction_type','skill','level','difficulty','title','prompt',
+  'stimulus_json','options_json','answer_key','feedback_json','hint','active','content_version','created_at'
+]);
+const IXA = () => sh('InteractiveAttempts', [
+  'attempt_id','session_id','student_id','grp','item_id','skill','level','difficulty','interaction_type','mode',
+  'attempt_number','answer_json','is_correct','is_final','response_time_sec','hint_used','error_type','submitted_at','algorithm_version'
+]);
+const IXE = () => sh('SkillEvidence', [
+  'student_id','skill','accuracy','evidence_count','correct_count','attempt_count','hint_rate','error_pattern','last_at','updated_at'
+]);
+const IXS = () => sh('InteractiveSessions', [
+  'session_id','student_id','grp','mode','skill_focus','item_ids','started_at','completed_at','accuracy','correct_count','item_count','recommendation_reason','algorithm_version'
+]);
+const IXQ = () => sh('AdaptiveQueue', [
+  'queue_id','student_id','grp','mode','skill_focus','item_ids','recommendation_reason','algorithm_version','created_at','status'
+]);
+
+const IX_DEFAULTS = [
+  // Fixed diagnostic form D: same items for TN1 and TN2; supplementary, not the official pre-test.
+  ['D01','drag_drop','w',0,'easy','Complete the sentence','Put the correct word in the gap.',{sentence:'I ___ to school every day.',bank:['go','goes','going'],slots:1},null,['go'],'Choose the base verb with “I”.','Look at the subject “I”.'],
+  ['D02','sentence_builder','w',0,'easy','Build a sentence','Arrange the words into a correct sentence.',{meaning:'Tôi thường đọc sách vào buổi tối.',tokens:['usually','I','books','read','in the evening']},null,['I','usually','read','books','in the evening'],'Start with the subject, then the adverb and verb.','Find the subject first.'],
+  ['D03','reading_mission','r',1,'easy','Library mission','Read and answer the question.',{passage:'The school library opens at 8 a.m. Students can borrow two books for one week. It is closed on Sunday.',question:'How many books can a student borrow?',options:['One','Two','Three','Four']},['One','Two','Three','Four'],1,'Find the sentence about borrowing books.','Look for the number in the passage.'],
+  ['D04','listening_challenge','l',1,'easy','Listen for the time','Listen to the short announcement and answer.',{audio_text:'The English club starts at half past three on Wednesday.',question:'When does the English club start?',options:['At 2:30','At 3:00','At 3:30','At 4:30']},['At 2:30','At 3:00','At 3:30','At 4:30'],2,'Listen for the time expression.','The speaker says “half past three”.'],
+  ['D05','dialogue_choice','s',1,'easy','Choose a response','Choose the most suitable response.',{dialogue:'A: Would you like to join our English club?',question:'What is a suitable reply?',options:['Yes, I’d love to.','It is next to the bank.','I am fifteen years old.','I went there yesterday.']},['Yes, I’d love to.','It is next to the bank.','I am fifteen years old.','I went there yesterday.'],0,'Respond to the invitation.','A positive acceptance is appropriate.'],
+  ['D06','picture_context','s',1,'easy','Describe the scene','Look at the scene and choose the best description.',{visual:'🧑‍🍳 🍲 🥕',alt:'A person preparing food in a kitchen',question:'Which sentence best describes the scene?',options:['He is cooking.','He is driving a bus.','He is reading in a library.','He is playing tennis.']},['He is cooking.','He is driving a bus.','He is reading in a library.','He is playing tennis.'],0,'Connect the objects with the activity.','Think about the person, food and kitchen.'],
+
+  // Fixed progress form P: a different supplementary form; equivalence is not yet established.
+  ['P01','drag_drop','w',1,'easy','Complete the sentence','Put the correct word in the gap.',{sentence:'My sister ___ English after dinner.',bank:['study','studies','studying'],slots:1},null,['studies'],'The subject is third-person singular.','Check the subject “My sister”.'],
+  ['P02','sentence_builder','w',1,'easy','Build a sentence','Arrange the words into a correct sentence.',{meaning:'Chúng tôi chơi bóng đá vào Chủ nhật.',tokens:['on Sunday','football','play','We']},null,['We','play','football','on Sunday'],'Use subject + verb + object + time phrase.','Start with “We”.'],
+  ['P03','reading_mission','r',1,'easy','School trip mission','Read and answer the question.',{passage:'Class 10 will visit the museum on Saturday. The bus leaves from the school gate at 8:15 a.m. Students should bring lunch and water.',question:'Where will the bus leave from?',options:['The museum','The school gate','The city park','The bus station']},['The museum','The school gate','The city park','The bus station'],1,'Find the sentence about the bus departure.','Look for “leaves from”.'],
+  ['P04','listening_challenge','l',1,'easy','Listen for the place','Listen to the short message and answer.',{audio_text:'We are meeting outside the city museum at ten o’clock.',question:'Where are they meeting?',options:['At the station','At the library','Outside the city museum','At school']},['At the station','At the library','Outside the city museum','At school'],2,'Listen for the meeting place.','Listen for the words after “outside”.'],
+  ['P05','dialogue_choice','s',1,'easy','Respond politely','Choose the most suitable response.',{dialogue:'A: I’m sorry I’m late.',question:'What is a polite response?',options:['That’s all right.','I am from Vietnam.','It costs ten dollars.','Turn left at the corner.']},['That’s all right.','I am from Vietnam.','It costs ten dollars.','Turn left at the corner.'],0,'Choose a response to an apology.','A polite response accepts the apology.'],
+  ['P06','picture_context','s',1,'easy','Read the picture context','Look at the scene and choose the best description.',{visual:'🌧️ ☂️ 🚶',alt:'A person walking with an umbrella in rainy weather',question:'What is the weather like?',options:['Sunny','Snowy','Rainy','Windy'],},['Sunny','Snowy','Rainy','Windy'],2,'Look at the umbrella and weather clues.','The umbrella is used in this weather.'],
+
+  // Practice bank: two examples for each interaction type.
+  ['PR01','drag_drop','w',0,'easy','Daily routine','Complete the sentence.',{sentence:'They ___ breakfast at seven.',bank:['have','has','having'],slots:1},null,['have'],'Use the base verb with “They”.','Check the subject.'],
+  ['PR02','drag_drop','w',1,'medium','Past activity','Complete the sentence.',{sentence:'We ___ the science museum last week.',bank:['visit','visited','visiting'],slots:1},null,['visited'],'The time phrase refers to the past.','Look at “last week”.'],
+  ['PR03','sentence_builder','w',0,'easy','Word order','Arrange the words into a sentence.',{meaning:'Cô ấy thích âm nhạc.',tokens:['music','likes','She']},null,['She','likes','music'],'A statement usually begins with the subject.','Find the subject.'],
+  ['PR04','sentence_builder','w',2,'medium','Build a longer sentence','Arrange the words into a sentence.',{meaning:'Họ thường học tiếng Anh sau giờ học.',tokens:['after school','English','usually','study','They']},null,['They','usually','study','English','after school'],'Use subject, adverb, verb, object and time.','Start with the subject “They”.'],
+  ['PR05','reading_mission','r',0,'easy','Find the detail','Read and answer.',{passage:'Mai gets up at six. She has breakfast and walks to school. Her first lesson starts at seven.',question:'How does Mai go to school?',options:['By bus','By bike','On foot','By car']},['By bus','By bike','On foot','By car'],2,'Find the sentence about how Mai travels.','Look for the verb before “to school”.'],
+  ['PR06','reading_mission','r',2,'medium','Make an inference','Read and answer.',{passage:'Nam wanted to join the English club, but he was nervous about speaking. His friend said that making mistakes is part of learning. Nam decided to attend the first meeting.',question:'Why did Nam decide to attend?',options:['He wanted to practise despite feeling nervous.','The meeting was cancelled.','He had to teach the club.','He did not like English.']},['He wanted to practise despite feeling nervous.','The meeting was cancelled.','He had to teach the club.','He did not like English.'],0,'Look for the reason that changed Nam’s decision.','His friend encouraged him.'],
+  ['PR07','listening_challenge','l',0,'easy','Listen for a number','Listen and answer.',{audio_text:'The train leaves at quarter past eight.',question:'What time does the train leave?',options:['8:00','8:15','8:30','8:45']},['8:00','8:15','8:30','8:45'],1,'Listen carefully to the time phrase.','“Quarter past” means 15 minutes after the hour.'],
+  ['PR08','listening_challenge','l',2,'medium','Listen for a reason','Listen and answer.',{audio_text:'Linh stayed at home because she had a bad cold.',question:'Why did Linh stay at home?',options:['She was tired of studying.','She had a bad cold.','It was raining.','She missed the bus.']},['She was tired of studying.','She had a bad cold.','It was raining.','She missed the bus.'],1,'Listen for the reason introduced by “because”.','The speaker gives a health-related reason.'],
+  ['PR09','dialogue_choice','s',0,'easy','Greeting in context','Choose a suitable reply.',{dialogue:'A: Good morning. How are you today?',question:'Choose a natural response.',options:['I’m fine, thank you.','It is under the table.','I went there last week.','It is twenty minutes.']},['I’m fine, thank you.','It is under the table.','I went there last week.','It is twenty minutes.'],0,'Respond to a greeting.','Give a brief response about how you are.'],
+  ['PR10','dialogue_choice','s',2,'medium','Ask for clarification','Choose a suitable reply.',{dialogue:'A: Could you say that again, please?',question:'What is the speaker asking for?',options:['A repeated explanation','A ticket','A location','A price'],},['A repeated explanation','A ticket','A location','A price'],0,'Interpret the function of the question.','“Say that again” asks someone to repeat.'],
+  ['PR11','picture_context','s',0,'easy','Picture vocabulary','Look at the scene and choose the best sentence.',{visual:'📚 🧑‍🎓 🏫',alt:'A student reading books at school',question:'What is the student doing?',options:['Reading a book','Cooking dinner','Playing football','Driving a car']},['Reading a book','Cooking dinner','Playing football','Driving a car'],0,'Use the objects and setting as clues.','Notice the book.'],
+  ['PR12','picture_context','s',2,'medium','Picture and context','Look at the scene and choose the best sentence.',{visual:'🚲 🌳 ☀️',alt:'A person riding a bicycle in a park on a sunny day',question:'Which sentence matches the scene?',options:['It is raining heavily.','Someone is riding a bicycle.','A person is swimming indoors.','A bus is at the station.']},['It is raining heavily.','Someone is riding a bicycle.','A person is swimming indoors.','A bus is at the station.'],1,'Look for the action in the scene.','Notice the bicycle.']
+];
+
+function ixSeed() {
+  const s = IXI();
+  if (s.getLastRow() > 1) return;
+  const now = new Date();
+  const data = IX_DEFAULTS.map(x => [x[0],x[1],x[2],x[3],x[4],x[5],x[6],
+    JSON.stringify(x[7]),JSON.stringify(x[8]),JSON.stringify(x[9]),JSON.stringify(x[10]),x[11],1,'2.5.7-seed',now]);
+  if (data.length) s.getRange(2,1,data.length,data[0].length).setValues(data);
+}
+function ixParse(r) {
+  const j = v => { try { return JSON.parse(String(v || 'null')); } catch(e) { return null; } };
+  return { id:String(r[0]),type:String(r[1]),skill:String(r[2]),level:+r[3],difficulty:String(r[4]),
+    title:String(r[5]),prompt:String(r[6]),stimulus:j(r[7]) || {},options:j(r[8]),key:j(r[9]),
+    feedback:(()=>{const v=j(r[10]);return typeof v==='string'?{explanation:v}:v||{};})(),hint:String(r[11] || ''),active:+r[12] === 1,version:String(r[13] || '2.5.7') };
+}
+function ixPublic(x) {
+  return { id:x.id,type:x.type,skill:x.skill,level:x.level,difficulty:x.difficulty,title:x.title,
+    prompt:x.prompt,stimulus:x.stimulus,options:x.options,hint:x.hint };
+}
+function ixAnswerEqual(a,b) {
+  const norm = v => String(v == null ? '' : v).trim().toLowerCase().replace(/\s+/g,' ');
+  if (Array.isArray(b)) {
+    if (!Array.isArray(a) || a.length !== b.length) return false;
+    return a.every((v,i) => norm(v) === norm(b[i]));
+  }
+  return norm(a) === norm(b);
+}
+function ixSkillEvidence(id, skill) {
+  const rs = rows(IXA()).filter(r => String(r[2]) === String(id) && String(r[5]) === skill && +r[13] === 1);
+  const n = rs.length, correct = rs.filter(r => +r[12] === 1).length;
+  const hints = rs.filter(r => +r[15] === 1).length;
+  const errors = {};
+  rs.filter(r => +r[12] !== 1).forEach(r => { const k=String(r[16] || 'other'); errors[k]=(errors[k]||0)+1; });
+  const pattern = Object.keys(errors).sort((a,b)=>errors[b]-errors[a]).slice(0,3).map(k=>k+':'+errors[k]).join('; ');
+  const s=IXE(), all=rows(s), idx=all.findIndex(r=>String(r[0])===String(id)&&String(r[1])===skill);
+  const row=[id,skill,n?Math.round(correct/n*100):null,n,correct,rs.reduce((v,r)=>v+(+r[10]||1),0),n?Math.round(hints/n*100):0,pattern,rs.length?rs[rs.length-1][17]:'',new Date()];
+  if(idx<0)s.appendRow(row);else s.getRange(idx+2,1,1,row.length).setValues([row]);
+  return {skill,accuracy:n?Math.round(correct/n*100):null,n,correct,hintRate:n?Math.round(hints/n*100):0,errorPattern:pattern};
+}
+function ixChooseFocus(id) {
+  const skills=['l','r','s','w'], ev=rows(IXE()).filter(r=>String(r[0])===String(id));
+  const map={}; skills.forEach(k=>map[k]=ev.find(r=>r[1]===k));
+  const measured=skills.filter(k=>map[k] && +map[k][3]>=2 && map[k][2]!=='' && map[k][2]!=null);
+  if(measured.length) {
+    measured.sort((a,b)=>(+map[a][2])-(+map[b][2]) || (+map[a][3])-(+map[b][3]));
+    return {skill:measured[0],reason:'Ưu tiên '+({l:'Listening',r:'Reading',s:'Speaking',w:'Writing'}[measured[0]])+' vì độ chính xác gần đây thấp nhất trong các kỹ năng đã có ít nhất 2 bằng chứng.'};
+  }
+  skills.sort((a,b)=>(+(map[a]&&map[a][3]||0))-(+(map[b]&&map[b][3]||0)));
+  const min=+(map[skills[0]]&&map[skills[0]][3]||0), tied=skills.filter(k=>(+(map[k]&&map[k][3]||0))===min);
+  const prior=rows(IXS()).filter(r=>String(r[1])===String(id)&&r[3]==='practice').length;
+  const selected=tied[prior%tied.length];
+  return {skill:selected,reason:'Giai đoạn thăm dò: ưu tiên kỹ năng có ít bằng chứng nhất; chưa đủ dữ liệu để kết luận kỹ năng yếu.'};
+}
+function ixLoadActive() {
+  ixSeed();
+  return rows(IXI()).map(ixParse).filter(x=>x.active);
+}
+
 const H = {
   /* ===== Học sinh ===== */
   login(d) {
@@ -1054,8 +1163,91 @@ const H = {
     SPK().appendRow([new Date(), rater, id, d.round, a, b, c, e, (a + b + c + e) * 5, String(d.note || '').slice(0, 200)]);
     return { total: (a + b + c + e) * 5 };
   },
+
+  interactiveNext(d) {
+    const s=stu(d);
+    if (s.grp==='DC') throw 'Nhóm đối chứng không sử dụng hoạt động tương tác của AEL.';
+    const st=state(s.id,s.grp);
+    if (st.place==null) throw 'Hãy hoàn thành bài xếp Level trước khi bắt đầu hoạt động tương tác.';
+    const mode=String(d.mode||'practice');
+    if (!['diagnostic','practice','progress'].includes(mode)) throw 'Chế độ hoạt động không hợp lệ';
+    const all=ixLoadActive(), formPrefix=mode==='diagnostic'?'D':mode==='progress'?'P':'PR';
+    let chosen=[], focus='', queueId='', reason='Cùng ngân hàng và hình thức hoạt động tương tác; trình tự được xác định theo nhóm nghiên cứu.';
+    if(mode==='diagnostic' || mode==='progress') {
+      chosen=all.filter(x=>new RegExp('^'+formPrefix+'\\d+$').test(x.id)).sort((a,b)=>a.id.localeCompare(b.id));
+      if(chosen.length!==6) throw 'Chưa đủ 6 hoạt động cho biểu mẫu '+mode+'.';
+      reason='Biểu mẫu đánh giá tương tác bổ trợ được cố định giống nhau giữa TN1 và TN2; không thay thế bài kiểm tra đầu vào/đầu ra chính thức.';
+    } else {
+      const pool=all.filter(x=>x.id.indexOf('PR')===0 && x.level<=st.level);
+      if(pool.length<6) throw 'Ngân hàng luyện tập chưa đủ hoạt động.';
+      if(s.grp==='TN1') {
+        const f=ixChooseFocus(s.id); focus=f.skill; reason=f.reason;
+        const primary=pool.filter(x=>x.skill===focus).sort((a,b)=>a.level-b.level||a.id.localeCompare(b.id));
+        chosen=primary.slice(0,2);
+        const rest=pool.filter(x=>x.skill!==focus).sort((a,b)=>a.id.localeCompare(b.id));
+        chosen=chosen.concat(rest.slice(0,6-chosen.length));
+        queueId=Utilities.getUuid(); IXQ().appendRow([queueId,s.id,s.grp,mode,focus,chosen.map(x=>x.id).join(','),reason,'interactive-adaptive-1.0',new Date(),'queued']);
+      } else {
+        const prior=rows(IXS()).filter(r=>String(r[1])===s.id&&r[3]==='practice').length;
+        const ordered=pool.slice().sort((a,b)=>a.id.localeCompare(b.id));
+        const offset=(prior*6)%ordered.length;
+        chosen=ordered.slice(offset,offset+6);
+        if(chosen.length<6)chosen=chosen.concat(ordered.slice(0,6-chosen.length));
+        reason='Trình tự cố định theo vòng luân phiên; không sử dụng hồ sơ năng lực để ưu tiên kỹ năng.';
+      }
+    }
+    const sessionId=Utilities.getUuid(), ids=chosen.map(x=>x.id), started=Date.now();
+    CacheService.getScriptCache().put('ixs:'+sessionId,JSON.stringify({id:s.id,grp:s.grp,mode,ids,started,focus,queueId,reason,done:{},attempts:{}}),3600);
+    return {sessionId,mode,group:s.grp,focus,reason,items:chosen.map(ixPublic)};
+  },
+  interactiveAnswer(d) {
+    const s=stu(d),sessionId=String(d.session_id||''),cache=CacheService.getScriptCache(),raw=cache.get('ixs:'+sessionId);
+    if(!raw) throw 'Phiên tương tác đã hết hạn. Hãy bắt đầu lại.';
+    const ctx=JSON.parse(raw);
+    if(ctx.id!==s.id || ctx.grp!==s.grp) throw 'Phiên tương tác không thuộc tài khoản này.';
+    const itemId=String(d.item_id||'');
+    if(ctx.ids.indexOf(itemId)<0) throw 'Hoạt động không thuộc phiên hiện tại.';
+    if(ctx.done[itemId]) throw 'Hoạt động này đã hoàn thành.';
+    const item=ixLoadActive().find(x=>x.id===itemId);
+    if(!item) throw 'Hoạt động đã bị gỡ khỏi ngân hàng.';
+    const n=(ctx.attempts[itemId]||0)+1;
+    if(n>2) throw 'Hoạt động đã hết số lần thử.';
+    const ans=d.answer, ok=ixAnswerEqual(ans,item.key), final=ok||n>=2;
+    const sec=Math.max(0,Math.min(900,Math.round(+d.response_time_sec||0)));
+    const hintUsed=d.hint_used?1:0;
+    const errorType=ok?'':(item.type==='sentence_builder'?'word_order':item.type==='reading_mission'?'reading_detail':item.type==='listening_challenge'?'listening_detail':item.type==='dialogue_choice'?'pragmatic_choice':item.type==='picture_context'?'context_match':'word_choice');
+    IXA().appendRow([Utilities.getUuid(),sessionId,s.id,s.grp,item.id,item.skill,item.level,item.difficulty,item.type,ctx.mode,n,JSON.stringify(ans==null?'':ans),ok?1:0,final?1:0,sec,hintUsed,errorType,new Date(),'interactive-adaptive-1.0']);
+    ctx.attempts[itemId]=n;
+    if(final) {
+      ctx.done[itemId]=1;
+      ixSkillEvidence(s.id,item.skill);
+    }
+    cache.put('ixs:'+sessionId,JSON.stringify(ctx),3600);
+    const result={correct:ok,done:final,attemptNumber:n,remainingAttempts:final?0:1,
+      feedback:ok?'Chính xác! '+String((item.feedback&&item.feedback.correct)||''):String((item.feedback&&item.feedback.tryAgain)||'Hãy đọc lại gợi ý và thử thêm một lần.'),
+      hint:item.hint};
+    if(final) {
+      result.solution=Array.isArray(item.key)?item.key:(Array.isArray(item.options)?item.options[item.key]:item.key);
+      result.explanation=String((item.feedback&&item.feedback.explanation)||'Hãy đối chiếu đáp án với phần giải thích.');
+    }
+    return result;
+  },
+  interactiveFinish(d) {
+    const s=stu(d),sessionId=String(d.session_id||''),cache=CacheService.getScriptCache(),raw=cache.get('ixs:'+sessionId);
+    if(!raw) throw 'Phiên tương tác đã hết hạn.';
+    const ctx=JSON.parse(raw);
+    if(ctx.id!==s.id || ctx.grp!==s.grp) throw 'Phiên tương tác không thuộc tài khoản này.';
+    const done=Object.keys(ctx.done),total=ctx.ids.length;
+    if(done.length!==total) throw 'Bạn cần hoàn thành các hoạt động còn lại trước khi kết thúc.';
+    const att=rows(IXA()).filter(r=>String(r[1])===sessionId&&+r[13]===1);
+    const correct=att.filter(r=>+r[12]===1).length,acc=total?Math.round(correct/total*100):0;
+    IXS().appendRow([sessionId,s.id,s.grp,ctx.mode,ctx.focus,ctx.ids.join(','),new Date(ctx.started),new Date(),acc,correct,total,ctx.reason,'interactive-adaptive-1.0']);
+    if(ctx.queueId) { const q=IXQ(), qr=rows(q), qi=qr.findIndex(r=>String(r[0])===String(ctx.queueId)); if(qi>=0) q.getRange(qi+2,10,1,1).setValues([['completed']]); }
+    cache.remove('ixs:'+sessionId);
+    return {accuracy:acc,correct,total,mode:ctx.mode,focus:ctx.focus,reason:ctx.reason};
+  },
   export(d) {
-    chk(d); const m = { Events: EV, Items: IT, Speaking: SPK, Recs: RC, Writing: WR, WritingScores: WRT, Notes: NT, AITeacher: AIT, Diary: DR };
+    chk(d); const m = { Events: EV, Items: IT, Speaking: SPK, Recs: RC, Writing: WR, WritingScores: WRT, Notes: NT, AITeacher: AIT, Diary: DR, InteractiveItems: IXI, InteractiveAttempts: IXA, SkillEvidence: IXE, InteractiveSessions: IXS, AdaptiveQueue: IXQ };
     if (d.sheet == 'AI_Log') { const a = rows(AL()); return { rows: [['ts','id','grp','role','model','prompt','response','flag']].concat(a.map(r => [r[0],r[1],r[2],r[3],r[4],'[ĐÃ ẨN NỘI DUNG]','[ĐÃ ẨN NỘI DUNG]',r[7]])) }; }
     if (d.sheet == 'Students') return { rows: [['id', 'cls', 'grp', 'created']].concat(rows(ST()).map(r => [r[0], r[1], r[2], r[3]])) };
     if (!m[d.sheet]) throw 'Bảng không hợp lệ';

@@ -42,3 +42,24 @@ p.q{white-space:pre-line}.rec{border-left:4px solid var(--p);padding:8px 12px;ba
 body.guard main{-webkit-user-select:none;user-select:none}
 body.guard input,body.guard textarea,body.guard select{-webkit-user-select:text;user-select:text}
 .risk{display:inline-block;min-width:44px;text-align:center;border-radius:8px;padding:2px 8px;font-weight:700;color:#fff}.risk.green{background:#2e7d32}.risk.yellow{background:#b26a00}.risk.red{background:#c62828}
+
+/* AEL 2.5.7 Interactive Learning Experience */
+.ix-progress{margin:10px 0;padding:8px 12px;border-radius:8px;background:var(--bg);font-weight:700}
+.ix-question{font-weight:650;margin:14px 0 8px}
+.ix-meaning,.ix-passage,.ix-dialogue{padding:12px;border:1px solid var(--b);border-radius:10px;background:var(--bg);line-height:1.7;white-space:pre-line}
+.ix-dialogue{font-size:17px}
+.ix-visual{font-size:52px;text-align:center;padding:22px 10px;border-radius:12px;background:var(--bg);letter-spacing:8px}
+.ix-options{display:grid;gap:7px;margin:12px 0}
+.ix-option{text-align:left;width:100%;white-space:normal}
+.ix-builder{display:grid;gap:10px;margin:12px 0}
+.ix-slots{display:flex;flex-wrap:wrap;gap:6px;min-height:48px;padding:8px;border:1px dashed var(--b);border-radius:10px}
+.ix-slots .slot{min-width:84px}
+.ix-hint{margin-top:12px}
+.ix-hint-text{padding:10px;border-radius:8px;background:var(--bg);margin:8px 0}
+.ix-result{padding:12px;border-radius:10px;margin:12px 0;background:var(--bg)}
+.ix-result.good{border-left:4px solid var(--ok)}
+.ix-result.needs{border-left:4px solid var(--bad)}
+.ix-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.ix-summary{text-align:center;padding:18px 8px}
+.ix-link-grid{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:520px){.ix-visual{font-size:42px}.ix-link-grid .btn{flex:1 1 100%;text-align:center}}

@@ -4,6 +4,16 @@
 <div class="card" id="pf" hidden><h3>Hồ sơ năng lực 4 kỹ năng</h3><div class="grid"><div id="rd"></div><div id="pl"></div></div><p class="cf">Điểm từng kỹ năng là tỉ lệ làm đúng trong các bài luyện (Viết do giáo viên chấm theo rubric). Độ tin cậy tăng khi làm nhiều câu hơn. Mức Level là thang mô tả nội bộ của hệ thống, chưa quy đổi sang CEFR.</p><div id="rec"></div></div>
 <div class="card" id="tt" hidden><h3>🧑‍🏫 Giáo viên AI nhắc bạn</h3><ul id="tm" style="margin:6px 0 6px 18px"></ul><small>Giáo viên AI chỉ ghi nhận quá trình học (số câu, thời gian, số lần dán/sao chép) để hỗ trợ kịp thời; không dùng để chấm điểm và không lưu nội dung bạn gõ ngoài bài nộp.</small></div>
 <div class="card" id="lc"><h3>Bài học</h3><div id="ls"><small>Mở sau khi làm bài xếp Level.</small></div></div>
+<div class="card" id="ix-card" hidden>
+<h3>🎯 Interactive Learning Experience</h3>
+<p class="note">Khảo sát bổ trợ, luyện tập tương tác và đánh giá tiến trình theo bốn kỹ năng.</p>
+<div class="ix-link-grid">
+<a class="btn g" href="interactive.html?mode=diagnostic">Khảo sát tương tác</a>
+<a class="btn" href="interactive.html?mode=practice">Luyện tập tương tác</a>
+<a class="btn g" href="interactive.html?mode=progress">Đánh giá tiến trình</a>
+</div>
+<p class="cf">TN1: đề xuất thích ứng theo bằng chứng kỹ năng. TN2: trình tự cố định với cùng ngân hàng hoạt động. Đây là hoạt động bổ trợ, không thay thế bài kiểm tra chính thức.</p>
+</div>
 <div class="card" id="wk" hidden><h3>Mục tiêu tuần và tiến bộ</h3><div class="kpi" id="kpi"></div><h3 style="margin-top:16px">Điểm mạnh, điểm cần luyện</h3><div id="sk"></div><p id="weak"></p><h3>Độ chính xác 8 buổi gần nhất (%)</h3><div id="rc"></div></div>
 <div class="card"><h3>Kiểm tra</h3><p><small>Mỗi bài chỉ làm một lần, không dùng AI, không tra cứu. Giáo viên mở bài theo lịch nghiên cứu.</small></p><div id="q"></div></div>
 <div class="card"><h3>Sắp ra mắt</h3><div class="grid">
@@ -16,6 +26,7 @@ api({a:'me'}).then(p=>{if(p.error){$('c').innerHTML='<span class="bad">'+esc(p.e
 let h='';
 if(p.place==null)h='<p>Bước đầu tiên: làm bài xếp Level (12 câu, có phần nghe — hãy bật loa).</p><a class="btn" href="learn.html?m=place">Làm bài xếp Level</a>';
 else if(p.grp!='DC'){
+ $('ix-card').hidden=false;
  h='<p>Level hiện tại: <b>'+p.level+' – '+esc(LV[p.level])+'</b></p><div class="prog" title="Level '+p.level+'/'+p.maxLevel+'"><div style="width:'+(p.level/p.maxLevel*100)+'%"></div></div><small>Level 4–5: đang nâng cấp</small>'+
  (p.grp=='TN1'?'<p>Chuỗi buổi đạt ≥80%: <b>'+p.streak+'/3</b>'+(p.reason?'<br><small>Lần xét gần nhất: '+esc(p.reason)+'</small>':'')+'</p>':'<p><small>'+esc(p.reason)+'</small></p>')+
  '<a class="btn" href="learn.html">Luyện tập 5 câu</a><a class="btn g" href="learn.html?m=listen">🎧 Luyện nghe</a><a class="btn g" href="learn.html?m=read">📖 Luyện đọc</a><a class="btn g" href="write.html">✍ Luyện viết</a><a class="btn g" href="learn.html?m=speak" id="spk">🎙 Luyện nói</a><a class="btn g" href="coach.html">💬 AI Coach</a>';

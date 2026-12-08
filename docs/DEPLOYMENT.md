@@ -34,3 +34,16 @@ Kiểm tra đăng nhập giáo viên/học sinh thử, nhóm TN1/TN2/ĐC, bài l
 - Giới hạn quyền Google Sheets, Apps Script và Drive theo vai trò.
 - Chỉ thu dữ liệu nghiên cứu sau khi hoàn tất phê duyệt/đồng thuận áp dụng.
 - Sao lưu trước mọi thay đổi cấu trúc hoặc triển khai.
+
+
+## AEL 2.5.7 – Interactive Learning
+1. Back up the active spreadsheet and Apps Script project.
+2. Replace Apps Script source with `Code.gs_2.5.7`; preserve Script Properties.
+3. Deploy a new Apps Script version.
+4. Upload the complete `frontend/` folder to Cloudflare Pages, preserving `js/config.js` API URL.
+5. The five Interactive sheets are created automatically on first use; if a workbook template is used, keep the live spreadsheet data and add only the missing headers.
+6. Test diagnostic, practice and progress with TN1/TN2 test accounts. Do not enable DC accounts.
+7. Do not start formal research until staging tests and content review are complete.
+
+
+**Cấu hình Frontend:** kiểm tra `frontend/js/config.js`; `API_URL` phải là URL Web App `/exec` thực tế của dự án. Gói mã nguồn được cung cấp có thể giữ placeholder nếu URL triển khai chưa được đưa vào tệp ZIP. Không đưa URL bí mật hoặc token vào frontend.

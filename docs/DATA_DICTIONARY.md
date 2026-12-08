@@ -31,3 +31,7 @@ Các form pre/post/late, rubric Speaking/Writing và cách quy đổi điểm c�
 
 ## Bảo vệ dữ liệu
 Không đưa tên thật, email, số điện thoại, mã định danh trực tiếp, PIN hash/salt hoặc bí mật xác thực vào bảng xuất nghiên cứu hay repository công khai. Tách bảng ghép mã khỏi dữ liệu phân tích và giới hạn quyền truy cập.
+
+
+## AEL 2.5.7 Interactive sheets
+See `INTERACTIVE_LEARNING_SPEC_2.5.7.md` for exact headers and semantics of `InteractiveItems`, `InteractiveAttempts`, `SkillEvidence`, `InteractiveSessions`, and `AdaptiveQueue`.

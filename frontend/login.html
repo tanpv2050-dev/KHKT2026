@@ -7,5 +7,5 @@
 <button id="go" onclick="go()">Vào học</button> <small id="e" class="bad"></small></div></main><script src="js/config.js"></script><script src="js/app.js"></script>
 <script>async function go(){const e=$('e');if(!$('ok').checked)return e.textContent='Hãy tích vào ô đồng ý.';e.textContent='Đang kiểm tra...';$('go').disabled=true;
 const r=await api({a:'login',id:$('id').value.trim(),cls:$('cls').value.trim(),pin:$('pin').value});$('go').disabled=false;
-if(r.error)return e.textContent='Lỗi: '+r.error;localStorage.setItem('u',JSON.stringify(r));location.href='index.html'}
+if(r.error)return e.textContent='Lỗi: '+r.error;localStorage.setItem('u',JSON.stringify(r));location.href='welcome.html'}
 document.addEventListener('keydown',ev=>{if(ev.key=='Enter')go()})</script></html>

@@ -35,3 +35,9 @@ Không đưa tên thật, email, số điện thoại, mã định danh trực t
 
 ## AEL 2.5.7 Interactive sheets
 See `INTERACTIVE_LEARNING_SPEC_2.5.7.md` for exact headers and semantics of `InteractiveItems`, `InteractiveAttempts`, `SkillEvidence`, `InteractiveSessions`, and `AdaptiveQueue`.
+
+
+## AEL 2.5.8 additions
+- `Orientation(ts, student_id, grp, step, status, version)`: shared onboarding state; does not contain Mini Challenge answers.
+- `AdaptationHistory(ts, student_id, grp, source, mode, level, focus_skill, item_ids, reason, algorithm_version)`: explainable record of activity selection; not a validated efficacy measure.
+- Individual Growth uses `Events` quiz records by round, `Speaking` and `WritingScores` by round. It does not replace these source records with a new score table.

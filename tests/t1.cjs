@@ -50,7 +50,7 @@ T('stats: nhóm, tuần, giữ chân, cảnh báo',()=>{const s=call({a:'stats',
 T('cảnh báo sớm: vắng ≥5 ngày hoặc 3 buổi <50%',()=>{day(6);const s=call({a:'stats',key:'tk'});assert(s.risk.some(r=>r.id=='T1'&&/Vắng/.test(r.why)),JSON.stringify(s.risk));assert(!s.risk.some(r=>r.grp=='DC'))});
 T('giữ chân D7 tính đúng sau 7 ngày',()=>{const s=call({a:'stats',key:'tk'});assert(s.groups.TN1.ret.d7&&s.groups.TN1.ret.d7.n>=1);assert.equal(s.groups.TN1.ret.d30,null)});
 T('xuất dữ liệu: Students không lộ PIN/hash',()=>{const r=call({a:'export',key:'tk',sheet:'Students'});assert.equal(r.rows[0].join(),'id,cls,grp,created');assert(!JSON.stringify(r).match(/[0-9a-f]{64}/));assert(call({a:'export',key:'tk',sheet:'Events'}).rows.length>10);assert(/không hợp lệ/.test(call({a:'export',key:'tk',sheet:'X'}).error))});
-T('Events có cột phiên bản',()=>assert.equal(sheets.Events.d[1][8],'ael-2.5.5'));
+T('Events có cột phiên bản',()=>assert.equal(sheets.Events.d[1][8],'ael-2.5.8'));
 T('me: trả đủ dữ liệu dashboard học sinh',()=>{TN1=login('T1','TNA','5555');const r=call({a:'me',id:TN1.id,t:TN1.t});['level','streak','reason','week7','days','skills','vocab','recent','open'].forEach(k=>assert(k in r,k));assert(r.vocab>0)});
 console.log(ok+' đạt');
 

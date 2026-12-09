@@ -47,3 +47,7 @@ Kiểm tra đăng nhập giáo viên/học sinh thử, nhóm TN1/TN2/ĐC, bài l
 
 
 **Cấu hình Frontend:** kiểm tra `frontend/js/config.js`; `API_URL` phải là URL Web App `/exec` thực tế của dự án. Gói mã nguồn được cung cấp có thể giữ placeholder nếu URL triển khai chưa được đưa vào tệp ZIP. Không đưa URL bí mật hoặc token vào frontend.
+
+
+## AEL 2.5.8 incremental deployment
+Use `Code.gs_2.5.8` with the existing spreadsheet and Script Properties. Publish the complete 2.5.8 `frontend/` directory to the existing Pages project. The backend creates `Orientation` and `AdaptationHistory` on demand. Never overwrite a live spreadsheet with the XLSX template. See `MIGRATION_2.5.7_TO_2.5.8.md`.

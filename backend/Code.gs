@@ -1,10 +1,10 @@
 /* =====================================================================
    HỆ THỐNG HỌC TIẾNG ANH THÍCH ỨNG BẰNG AI – MÁY CHỦ (Google Apps Script)
-   Phiên bản ael-2.5.6. Script phải tạo từ Google Sheet (Extensions → Apps Script).
+   Phiên bản ael-2.5.8. Script phải tạo từ Google Sheet (Extensions → Apps Script).
    Script properties: TEACHER_KEY (bắt buộc), DIARY_KEY (nếu dùng nhật ký), GEMINI_KEY/MODEL (tùy chọn)
    Mọi việc chấm điểm, xếp Level, chọn bài đều chạy ở máy chủ.
    ===================================================================== */
-const VER = 'ael-2.5.7';
+const VER = 'ael-2.5.8';
 const RESEARCH_ALGO = 'confidence-shadow-1.0';
 const P = PropertiesService.getScriptProperties();
 const DAY = 86400000;
@@ -37,6 +37,10 @@ const DR = () => sh('Diary', ['ts', 'no', 'kind', 'date', 'phase', 'author', 'ro
 const SPK = () => sh('Speaking', ['ts', 'rater', 'id', 'round', 'pron', 'flu', 'vocab', 'task', 'total', 'note']);
 const VJ = () => sh('VideoJobs', ['job_id','batch','status','provider_id','status_url','video_url','captions_url','error','created','updated','title']);
 const VA = () => sh('VideoAssets', ['asset_id','batch','title','video_url','captions_url','duration','created','active']);
+// AEL 2.5.8 – onboarding chung và lịch sử giải thích điều chỉnh lộ trình.
+const ORI = () => sh('Orientation', ['ts','student_id','grp','step','status','version']);
+const ADH = () => sh('AdaptationHistory', ['ts','student_id','grp','source','mode','level','focus_skill','item_ids','reason','algorithm_version']);
+
 function rows(s) { const n = s.getLastRow(); return n < 2 ? [] : s.getRange(2, 1, n - 1, s.getLastColumn()).getValues(); }
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const T = v => new Date(v).getTime();
@@ -891,6 +895,54 @@ function ixLoadActive() {
   return rows(IXI()).map(ixParse).filter(x=>x.active);
 }
 
+
+/* ---------- AEL 2.5.8: Báo cáo tiến bộ cá nhân và tổng hợp nghiên cứu ---------- */
+const GROWTH_SKILLS = ['v','g','l','r','s','w'];
+const GROWTH_NAMES = {v:'Từ vựng',g:'Ngữ pháp',l:'Nghe',r:'Đọc',s:'Nói',w:'Viết'};
+function assessmentByStudent(id) {
+  const rounds = {pre:{},post:{},late:{}};
+  // Quiz khách quan: điểm theo từng miền V/G/L/R được ghi trong Events.extra.
+  rows(EV()).filter(r=>String(r[1])===String(id)&&String(r[4])==='quiz'&&['pre','post','late'].includes(String(r[5]))).forEach(r=>{
+    let by={}; try { by=JSON.parse(String(r[7]||'{}')); } catch(e) {}
+    rounds[String(r[5])]._quiz={v:by.v==null?null:+by.v,g:by.g==null?null:+by.g,l:by.l==null?null:+by.l,r:by.r==null?null:+by.r,overall:+r[6],ts:r[0]};
+  });
+  // Speaking và Writing: lấy trung bình các phiếu chấm hợp lệ trong từng đợt.
+  const speak={pre:[],post:[],late:[]}, write={pre:[],post:[],late:[]};
+  rows(SPK()).filter(r=>String(r[2])===String(id)&&speak[String(r[3])]).forEach(r=>speak[String(r[3])].push(+r[8]));
+  rows(WRT()).filter(r=>String(r[2])===String(id)&&write[String(r[3])]).forEach(r=>write[String(r[3])].push(+r[8]));
+  ['pre','post','late'].forEach(k=>{
+    const q=rounds[k]._quiz||{};
+    rounds[k]={v:q.v==null?null:q.v,g:q.g==null?null:q.g,l:q.l==null?null:q.l,r:q.r==null?null:q.r,
+      s:speak[k].length?Math.round(speak[k].reduce((a,b)=>a+b,0)/speak[k].length):null,
+      w:write[k].length?Math.round(write[k].reduce((a,b)=>a+b,0)/write[k].length):null,
+      quizOverall:q.overall==null?null:q.overall,speakingRaters:speak[k].length,writingRaters:write[k].length};
+  });
+  return rounds;
+}
+function growthForStudent(id) {
+  const rounds=assessmentByStudent(id), growth={};
+  GROWTH_SKILLS.forEach(k=>{const a=rounds.pre[k],b=rounds.post[k];growth[k]={name:GROWTH_NAMES[k],pre:a,post:b,delta:a==null||b==null?null:b-a};});
+  const hist=rows(ADH()).filter(r=>String(r[1])===String(id)).slice(-12).reverse().map(r=>({
+    ts:r[0],grp:r[2],source:r[3],mode:r[4],level:r[5],focus:r[6],items:r[7],reason:r[8],algorithm:r[9]
+  }));
+  return {rounds,growth,adaptationHistory:hist,hasPrePost:GROWTH_SKILLS.some(k=>growth[k].delta!=null)};
+}
+function researchGrowthSummary() {
+  const students=rows(ST()).filter(r=>!/^DEMO/i.test(String(r[0]))), result={};
+  ['TN1','TN2','DC'].forEach(grp=>{
+    const members=students.filter(r=>String(r[2])===grp), per={}; GROWTH_SKILLS.forEach(k=>per[k]={pre:0,post:0,delta:0,n:0});
+    let pairedStudents=0;
+    members.forEach(s=>{
+      const g=growthForStudent(String(s[0])).growth; let paired=false;
+      GROWTH_SKILLS.forEach(k=>{const x=g[k];if(x.pre!=null&&x.post!=null){per[k].pre+=x.pre;per[k].post+=x.post;per[k].delta+=x.delta;per[k].n++;paired=true;}});
+      if(paired)pairedStudents++;
+    });
+    GROWTH_SKILLS.forEach(k=>{const x=per[k];x.pre=x.n?Math.round(x.pre/x.n*10)/10:null;x.post=x.n?Math.round(x.post/x.n*10)/10:null;x.delta=x.n?Math.round(x.delta/x.n*10)/10:null;});
+    result[grp]={registered:members.length,pairedStudents,skills:per};
+  });
+  return {groups:result,warning:'Thống kê mô tả trên các trường hợp có dữ liệu ghép cặp; chưa phải kiểm định thống kê và không tự chứng minh quan hệ nhân quả.'};
+}
+
 const H = {
   /* ===== Học sinh ===== */
   login(d) {
@@ -920,6 +972,27 @@ const H = {
     if (s.grp != 'DC' && st.place != null) { const rc = recommend(s.id, st.level, true); o.profile = rc.profile; if (s.grp == 'TN1') { o.rec = rc.top; o.recList = rc.list; } }
     return o;
   },
+  orientationStatus(d) {
+    const s=stu(d), a=rows(ORI()).filter(r=>String(r[1])===s.id);
+    return {done:a.some(r=>String(r[3])==='complete'&&String(r[4])==='done'),steps:a.filter(r=>String(r[3])!=='complete').map(r=>String(r[3])),group:s.grp};
+  },
+  orientationSave(d) {
+    const s=stu(d), step=String(d.step||''), status=String(d.status||'viewed');
+    if(!['welcome','discover','journey','challenge','complete'].includes(step)) throw 'Bước giới thiệu không hợp lệ';
+    if(!['viewed','done','skipped'].includes(status)) throw 'Trạng thái giới thiệu không hợp lệ';
+    if(step==='complete'&&status!=='done') throw 'Trạng thái hoàn tất không hợp lệ';
+    if(step==='complete') {
+      const seen=rows(ORI()).filter(r=>String(r[1])===s.id);
+      const required=['welcome','discover','journey'];
+      if(required.some(k=>!seen.some(r=>String(r[3])===k&&String(r[4])==='done')) ||
+         !seen.some(r=>String(r[3])==='challenge'&&['done','skipped'].includes(String(r[4]))))
+        throw 'Hãy hoàn thành các bước giới thiệu trước khi vào trang học.';
+    }
+    ORI().appendRow([new Date(),s.id,s.grp,step,status,VER]);
+    return {ok:1,done:step==='complete'&&status==='done'};
+  },
+  growth(d) { const s=stu(d); return growthForStudent(s.id); },
+  researchGrowth(d) { chk(d); return researchGrowthSummary(); },
   wprompt(d) {
     const s = stu(d); if (s.grp == 'DC') throw 'Nhóm đối chứng không dùng phần luyện viết'; const st = state(s.id, s.grp);
     if (st.place == null) throw 'Hãy làm bài xếp Level trước';
@@ -955,7 +1028,7 @@ const H = {
         // Ghi đối chiếu thuật toán A/B, nhưng giữ nguyên thuật toán A làm cơ chế đang vận hành.
         logRecommendationComparison(s.id, s.grp, st.level, rc, candidate);
         const pick = rc.top.skill != 'w' && rc.top.feasible ? rc.top : rc.list.find(x => x.skill != 'w' && x.feasible);
-        if (pick) { po.skill = pick.skill; rec = { skill: pick.skill, name: pick.name, why: rc.top.pinned && rc.top.skill == pick.skill ? rc.top.why : pick.why, pinned: !!(rc.top.pinned && rc.top.skill == pick.skill) }; RC().appendRow([new Date(), s.id, s.grp, st.level, pick.skill, pick.score, rec.why, VER, rec.pinned ? 'giáo viên ghim' : 'tự động']); }
+        if (pick) { po.skill = pick.skill; rec = { skill: pick.skill, name: pick.name, why: rc.top.pinned && rc.top.skill == pick.skill ? rc.top.why : pick.why, pinned: !!(rc.top.pinned && rc.top.skill == pick.skill) }; RC().appendRow([new Date(), s.id, s.grp, st.level, pick.skill, pick.score, rec.why, VER, rec.pinned ? 'giáo viên ghim' : 'tự động']); ADH().appendRow([new Date(),s.id,s.grp,'core-practice',m,st.level,pick.skill,'',rec.why,'baseline-A']); }
       }
       items = pickPractice(s.id, st.level, po); if (rec) nxRec = rec;
       if (!items.length) throw 'Chưa có bài phù hợp ở Level này.';
@@ -1197,6 +1270,7 @@ const H = {
       }
     }
     const sessionId=Utilities.getUuid(), ids=chosen.map(x=>x.id), started=Date.now();
+    if(mode==='practice') ADH().appendRow([new Date(),s.id,s.grp,'interactive',mode,st.level,focus,ids.join(','),reason,'interactive-adaptive-1.0']);
     CacheService.getScriptCache().put('ixs:'+sessionId,JSON.stringify({id:s.id,grp:s.grp,mode,ids,started,focus,queueId,reason,done:{},attempts:{}}),3600);
     return {sessionId,mode,group:s.grp,focus,reason,items:chosen.map(ixPublic)};
   },
@@ -1247,7 +1321,7 @@ const H = {
     return {accuracy:acc,correct,total,mode:ctx.mode,focus:ctx.focus,reason:ctx.reason};
   },
   export(d) {
-    chk(d); const m = { Events: EV, Items: IT, Speaking: SPK, Recs: RC, Writing: WR, WritingScores: WRT, Notes: NT, AITeacher: AIT, Diary: DR, InteractiveItems: IXI, InteractiveAttempts: IXA, SkillEvidence: IXE, InteractiveSessions: IXS, AdaptiveQueue: IXQ };
+    chk(d); const m = { Events: EV, Items: IT, Speaking: SPK, Recs: RC, Writing: WR, WritingScores: WRT, Notes: NT, AITeacher: AIT, Diary: DR, InteractiveItems: IXI, InteractiveAttempts: IXA, SkillEvidence: IXE, InteractiveSessions: IXS, AdaptiveQueue: IXQ, Orientation: ORI, AdaptationHistory: ADH };
     if (d.sheet == 'AI_Log') { const a = rows(AL()); return { rows: [['ts','id','grp','role','model','prompt','response','flag']].concat(a.map(r => [r[0],r[1],r[2],r[3],r[4],'[ĐÃ ẨN NỘI DUNG]','[ĐÃ ẨN NỘI DUNG]',r[7]])) }; }
     if (d.sheet == 'Students') return { rows: [['id', 'cls', 'grp', 'created']].concat(rows(ST()).map(r => [r[0], r[1], r[2], r[3]])) };
     if (!m[d.sheet]) throw 'Bảng không hợp lệ';

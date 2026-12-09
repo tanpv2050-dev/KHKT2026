@@ -1,0 +1,19 @@
+AEL RESEARCH 2.6.0 – PACKAGE MANIFEST
+
+1. AEL_2.6.0_Code.gs
+   Backend source for 2.6.0.
+2. AEL_2.6.0_Frontend.zip
+   Frontend package (contains frontend/ including coach.html).
+3. AEL2026_Sheet_2.5.8.xlsx
+   Reference workbook/schema only; do not overwrite live Google Sheet.
+4. AEL_2.6.0_README.md
+   Feature scope, installation notes, test status and limitations.
+5. AEL_2.6.0_CHANGELOG.md
+   Version change summary.
+6. AEL_2.6.0_DEPLOYMENT_CHECKLIST.md
+   Staging deployment and acceptance checklist.
+
+Release status: STAGING CANDIDATE.
+This package does not certify live deployment, browser end-to-end testing,
+Gemini production behavior, microphone compatibility, load capacity, or
+pedagogical effectiveness.
